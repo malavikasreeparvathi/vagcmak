@@ -1,6 +1,4 @@
 import threading
-
-
 class StateManager:
     """
     Thread-safe state manager for system modes.
