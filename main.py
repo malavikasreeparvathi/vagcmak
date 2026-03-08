@@ -22,13 +22,19 @@ def main():
     base_dir = os.path.dirname(os.path.abspath(__file__))
     vosk_model_path = os.path.join(base_dir, "vosk-model-small-en-us-0.15")
 
+    # initialize keyboard first so voice system can control caps state
+    keyboard = VirtualKeyboard(state_manager)
+
     # start voice listener
     voice_listener = VoiceListener(state_manager, vosk_model_path)
+
+    # connect keyboard to voice system
+    voice_listener.set_keyboard(keyboard)
+
     voice_listener.start()
 
     # initialize controllers
     mouse_controller = MouseController(state_manager)
-    keyboard = VirtualKeyboard(state_manager)
     keyboard_controller = KeyboardGestureController(state_manager, keyboard)
 
     kb_thread = None
@@ -45,6 +51,8 @@ def main():
     print("computer right click")
     print("computer double click")
     print("computer minimize window")
+    print("computer uppercase")
+    print("computer lowercase")
     print("press ctrl+c to exit")
 
     try:

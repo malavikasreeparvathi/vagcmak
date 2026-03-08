@@ -164,6 +164,14 @@ class KeyboardGestureController:
 
                 if results.multi_hand_landmarks:
 
+                    handedness = results.multi_handedness[0].classification[0].label
+
+                    if handedness == "Left":
+                        cv2.imshow(config.WINDOW_NAME_KEYBOARD, frame)
+                        if cv2.waitKey(1) & 0xFF == 27:
+                            break
+                        continue
+
                     lm = results.multi_hand_landmarks[0]
 
                     ix = int(lm.landmark[8].x * w)

@@ -26,6 +26,9 @@ class VoiceListener:
 
         self.model = Model(self.model_path)
 
+        # reference to virtual keyboard (set later from main)
+        self.keyboard = None
+
         # available commands
         self.commands = [
             "computer open mouse",
@@ -55,6 +58,13 @@ class VoiceListener:
         self.cooldown = 1.6
         self.confidence_threshold = 0.75
 
+
+    def set_keyboard(self, keyboard):
+
+        # allow voice system to control keyboard caps state
+        self.keyboard = keyboard
+
+
     def start(self):
 
         # start voice recognition thread
@@ -63,9 +73,11 @@ class VoiceListener:
         print("voice listener started")
         print("say commands starting with the word computer")
 
+
     def stop(self):
 
         self._stop.set()
+
 
     def _audio_callback(self, indata, frames, time_info, status):
 
@@ -74,9 +86,11 @@ class VoiceListener:
 
         self.audio_queue.put(bytes(indata))
 
+
     def _safe_switch(self, new_state):
 
         # safely switch modes
+
         current = self.state_manager.get_state()
 
         if current != StateManager.IDLE:
@@ -84,6 +98,7 @@ class VoiceListener:
             time.sleep(0.3)
 
         self.state_manager.set_state(new_state)
+
 
     def _average_confidence(self, result_json: dict) -> float:
 
@@ -93,6 +108,7 @@ class VoiceListener:
             return 0.0
 
         return sum(w.get("conf", 0.0) for w in words) / len(words)
+
 
     def _handle_command(self, text: str):
 
@@ -104,27 +120,35 @@ class VoiceListener:
         print("voice command recognized:", text)
 
         if text == "computer open mouse":
+
             self._safe_switch(StateManager.MOUSE)
 
         elif text == "computer close mouse":
+
             self.state_manager.set_state(StateManager.IDLE)
 
         elif text == "computer open keyboard":
+
             self._safe_switch(StateManager.KEYBOARD)
 
         elif text == "computer close keyboard":
+
             self.state_manager.set_state(StateManager.IDLE)
 
         elif text == "computer scroll up":
+
             pyautogui.scroll(400)
 
         elif text == "computer scroll down":
+
             pyautogui.scroll(-400)
 
         elif text == "computer right click":
+
             pyautogui.rightClick()
 
         elif text == "computer double click":
+
             pyautogui.doubleClick()
 
         elif text == "computer minimize window":
@@ -134,9 +158,20 @@ class VoiceListener:
             hwnd = ctypes.windll.user32.GetForegroundWindow()
             ctypes.windll.user32.ShowWindow(hwnd, 6)
 
-        # uppercase and lowercase commands will be implemented later
+        elif text == "computer uppercase":
+
+            # enable caps mode on keyboard
+            if self.keyboard is not None:
+                self.keyboard.set_caps_on()
+
+        elif text == "computer lowercase":
+
+            # disable caps mode on keyboard
+            if self.keyboard is not None:
+                self.keyboard.set_caps_off()
 
         self.last_command_time = now
+
 
     def _run(self):
 
@@ -168,7 +203,9 @@ class VoiceListener:
                         print("voice detected:", text, "confidence:", round(avg_conf, 2))
 
                         if text in self.commands and avg_conf >= self.confidence_threshold:
+
                             self._handle_command(text)
 
                         else:
+
                             print("voice command rejected due to low confidence")

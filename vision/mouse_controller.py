@@ -97,8 +97,9 @@ class MouseController:
 
     def classify_hands(self, results):
 
-        left, right = None, None
+        right = None
 
+        # detect only the right hand
         for i, hand in enumerate(results.multi_hand_landmarks):
 
             handedness = MessageToDict(results.multi_handedness[i])
@@ -106,10 +107,8 @@ class MouseController:
 
             if label == "Right":
                 right = hand
-            else:
-                left = hand
 
-        return right, left
+        return right
 
 
     def draw_current_gesture(self, frame):
@@ -165,7 +164,6 @@ class MouseController:
         Controller.prev_hand = None
 
         handmajor = HandRecog(HLabel.MAJOR)
-        handminor = HandRecog(HLabel.MINOR)
 
         with mp_hands.Hands(
             max_num_hands=2,
@@ -193,44 +191,49 @@ class MouseController:
 
                 if results.multi_hand_landmarks:
 
-                    right, left = self.classify_hands(results)
+                    right = self.classify_hands(results)
 
-                    handmajor.update_hand_result(right)
-                    handminor.update_hand_result(left)
+                    # ignore left hand completely
+                    if right is None:
 
-                    handmajor.set_finger_state()
-                    handminor.set_finger_state()
-
-                    gest = handmajor.get_gesture()
-
-                    # gesture label for display
-                    if gest == Gest.V_GEST:
-                        self.current_gesture = "v"
-                    elif gest == Gest.FIST:
-                        self.current_gesture = "fist"
-                    elif gest == Gest.MID:
-                        self.current_gesture = "middle finger"
-                    elif gest == Gest.INDEX:
-                        self.current_gesture = "index"
-                    elif gest == Gest.TWO_FINGER_CLOSED:
-                        self.current_gesture = "two fingers"
-                    elif gest == Gest.PALM:
-                        self.current_gesture = "palm"
-                    else:
+                        Controller.prev_hand = None
                         self.current_gesture = "none"
 
-                    if handmajor.hand_result is not None:
+                    else:
 
-                        Controller.handle_controls(
-                            gest,
-                            handmajor.hand_result
-                        )
+                        handmajor.update_hand_result(right)
 
-                    for hl in results.multi_hand_landmarks:
+                        handmajor.set_finger_state()
 
+                        gest = handmajor.get_gesture()
+
+                        # gesture label for display
+                        if gest == Gest.V_GEST:
+                            self.current_gesture = "v"
+                        elif gest == Gest.FIST:
+                            self.current_gesture = "fist"
+                        elif gest == Gest.MID:
+                            self.current_gesture = "middle finger"
+                        elif gest == Gest.INDEX:
+                            self.current_gesture = "index"
+                        elif gest == Gest.TWO_FINGER_CLOSED:
+                            self.current_gesture = "two fingers"
+                        elif gest == Gest.PALM:
+                            self.current_gesture = "palm"
+                        else:
+                            self.current_gesture = "none"
+
+                        if handmajor.hand_result is not None:
+
+                            Controller.handle_controls(
+                                gest,
+                                handmajor.hand_result
+                            )
+
+                        # draw landmarks only for right hand
                         mp_drawing.draw_landmarks(
                             image,
-                            hl,
+                            right,
                             mp_hands.HAND_CONNECTIONS
                         )
 
