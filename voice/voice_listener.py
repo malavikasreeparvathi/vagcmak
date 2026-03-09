@@ -1,12 +1,8 @@
-# this module continuously listens for voice commands using vosk speech recognition
-# commands must start with the wake word "computer"
-
 import json
 import threading
 import time
 import queue
 import pyautogui
-
 import sounddevice as sd
 from vosk import Model, KaldiRecognizer
 
@@ -14,34 +10,33 @@ from state.state_manager import StateManager
 
 
 class VoiceListener:
+    """
+    background voice command listener using vosk
+    automatically selects bluetooth headset mic if available
+    otherwise falls back to default microphone
+    """
 
-    # background voice command listener using vosk
-
-    def __init__(self, state_manager: StateManager, model_path: str):
+    def __init__(self, state_manager: StateManager, model_path: str, keyboard=None):
 
         self.state_manager = state_manager
         self.model_path = model_path
+        self.keyboard = keyboard
 
-        print("loading vosk speech model")
-
+        print("loading vosk model")
         self.model = Model(self.model_path)
 
-        # reference to virtual keyboard (set later from main)
-        self.keyboard = None
-
-        # available commands
         self.commands = [
             "computer open mouse",
             "computer close mouse",
             "computer open keyboard",
             "computer close keyboard",
+            "computer uppercase",
+            "computer lowercase",
             "computer scroll up",
             "computer scroll down",
             "computer right click",
             "computer double click",
-            "computer minimize window",
-            "computer uppercase",
-            "computer lowercase"
+            "computer minimize window"
         ]
 
         grammar = json.dumps(self.commands)
@@ -56,28 +51,62 @@ class VoiceListener:
 
         self.last_command_time = 0
         self.cooldown = 1.6
-        self.confidence_threshold = 0.75
 
+        # detect microphone device
+        self.device_index = self._detect_microphone()
 
-    def set_keyboard(self, keyboard):
+    # --------------------------------------------------
 
-        # allow voice system to control keyboard caps state
-        self.keyboard = keyboard
+    def _detect_microphone(self):
+        """
+        find bluetooth headset microphone
+        fallback to default mic if not found
+        """
 
+        print("detecting microphone devices...")
+
+        devices = sd.query_devices()
+
+        bluetooth_index = None
+
+        for i, device in enumerate(devices):
+
+            name = device["name"].lower()
+
+            if device["max_input_channels"] > 0:
+
+                if "bluetooth" in name or "headset" in name or "airpods" in name:
+
+                    bluetooth_index = i
+                    print("bluetooth microphone detected:", device["name"])
+                    break
+
+        if bluetooth_index is not None:
+            return bluetooth_index
+
+        print("no bluetooth microphone found, using default microphone")
+
+        return None
+
+    # --------------------------------------------------
 
     def start(self):
 
-        # start voice recognition thread
         self.thread.start()
 
         print("voice listener started")
-        print("say commands starting with the word computer")
+        print("supported commands:")
 
+        for cmd in self.commands:
+            print(cmd)
+
+    # --------------------------------------------------
 
     def stop(self):
 
         self._stop.set()
 
+    # --------------------------------------------------
 
     def _audio_callback(self, indata, frames, time_info, status):
 
@@ -86,38 +115,29 @@ class VoiceListener:
 
         self.audio_queue.put(bytes(indata))
 
+    # --------------------------------------------------
 
     def _safe_switch(self, new_state):
-
-        # safely switch modes
 
         current = self.state_manager.get_state()
 
         if current != StateManager.IDLE:
+
             self.state_manager.set_state(StateManager.IDLE)
             time.sleep(0.3)
 
         self.state_manager.set_state(new_state)
 
+    # --------------------------------------------------
 
-    def _average_confidence(self, result_json: dict) -> float:
-
-        words = result_json.get("result", [])
-
-        if not words:
-            return 0.0
-
-        return sum(w.get("conf", 0.0) for w in words) / len(words)
-
-
-    def _handle_command(self, text: str):
+    def _handle_command(self, text):
 
         now = time.time()
 
         if now - self.last_command_time < self.cooldown:
             return
 
-        print("voice command recognized:", text)
+        print("voice command detected:", text)
 
         if text == "computer open mouse":
 
@@ -134,6 +154,16 @@ class VoiceListener:
         elif text == "computer close keyboard":
 
             self.state_manager.set_state(StateManager.IDLE)
+
+        elif text == "computer uppercase":
+
+            if self.keyboard:
+                self.keyboard.set_caps_on()
+
+        elif text == "computer lowercase":
+
+            if self.keyboard:
+                self.keyboard.set_caps_off()
 
         elif text == "computer scroll up":
 
@@ -154,39 +184,29 @@ class VoiceListener:
         elif text == "computer minimize window":
 
             import ctypes
-
             hwnd = ctypes.windll.user32.GetForegroundWindow()
             ctypes.windll.user32.ShowWindow(hwnd, 6)
 
-        elif text == "computer uppercase":
-
-            # enable caps mode on keyboard
-            if self.keyboard is not None:
-                self.keyboard.set_caps_on()
-
-        elif text == "computer lowercase":
-
-            # disable caps mode on keyboard
-            if self.keyboard is not None:
-                self.keyboard.set_caps_off()
-
         self.last_command_time = now
 
+    # --------------------------------------------------
 
     def _run(self):
 
         with sd.RawInputStream(
-            samplerate=16000,
-            blocksize=8000,
-            dtype="int16",
-            channels=1,
-            callback=self._audio_callback,
-        ):
+                samplerate=16000,
+                blocksize=8000,
+                dtype="int16",
+                channels=1,
+                device=self.device_index,
+                callback=self._audio_callback):
 
             while not self._stop.is_set():
 
                 try:
+
                     data = self.audio_queue.get(timeout=0.2)
+
                 except queue.Empty:
                     continue
 
@@ -198,14 +218,7 @@ class VoiceListener:
 
                     if text:
 
-                        avg_conf = self._average_confidence(result)
-
-                        print("voice detected:", text, "confidence:", round(avg_conf, 2))
-
-                        if text in self.commands and avg_conf >= self.confidence_threshold:
-
+                        if text in self.commands:
                             self._handle_command(text)
-
                         else:
-
-                            print("voice command rejected due to low confidence")
+                            print("unknown command:", text)
