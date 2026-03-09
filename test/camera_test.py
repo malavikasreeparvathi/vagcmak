@@ -1,6 +1,4 @@
-# camera_test.py
-
-# simple camera test to verify that opencv can access the webcam
+# testing camera
 
 import cv2
 

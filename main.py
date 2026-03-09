@@ -31,8 +31,6 @@ def main():
     print("system running")
     print("say: computer open mouse")
     print("say: computer open keyboard")
-    print("say: computer uppercase")
-    print("say: computer lowercase")
 
     try:
 

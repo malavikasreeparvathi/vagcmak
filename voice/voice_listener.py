@@ -36,7 +36,8 @@ class VoiceListener:
             "computer scroll down",
             "computer right click",
             "computer double click",
-            "computer minimize window"
+            "computer minimize window",
+            "computer sleep"
         ]
 
         grammar = json.dumps(self.commands)
@@ -180,6 +181,11 @@ class VoiceListener:
         elif text == "computer double click":
 
             pyautogui.doubleClick()
+
+        elif text == "computer sleep":
+
+            import os
+            os.system("rundll32.exe powrprof.dll,SetSuspendState 0,1,0")
 
         elif text == "computer minimize window":
 

@@ -1,6 +1,4 @@
-# mic_test.py
-
-# this script checks whether the microphone is receiving audio
+# testing microphone
 
 import sounddevice as sd
 import numpy as np
