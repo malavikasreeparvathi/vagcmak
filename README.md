@@ -30,7 +30,7 @@ Type text using a virtual keyboard controlled by hand gestures.
 
 | Gesture           | Action                |
 | ----------------- | --------------------- |
-| Move Index Finger | Navigate keyboard     |
+| Move Palm         | Navigate keyboard     |
 | Fist              | Press highlighted key |
 | Rock Gesture      | Backspace             |
 | V Gesture         | Space                 |
